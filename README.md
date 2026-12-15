@@ -13,59 +13,62 @@ Goiânia, Brasil · Ciência da Computação na PUC Goiás
 
 ---
 
-TI de um grupo de 8 empresas e sou o principal desenvolvedor do sistema de gestão delas. Quando um processo se repete, eu transformo em código. Quando o código se repete, transformo em agente.
+Cuido da TI de um grupo de 8 empresas e sou o principal desenvolvedor do sistema de gestão delas. Quando um processo se repete, eu o transformo em código. Quando o código se repete, transformo em agente.
 
-O projeto de que mais me orgulho é uma **fábrica de agentes de IA** que pega tarefas no GitHub, escreve o código com teste e abre o PR. Outro agente revisa, e um humano aprova olhando a tela.
+O projeto de que mais me orgulho é uma **fábrica de agentes de IA**. Ela recebe o pedido, divide em tarefas e escreve o código com teste. Depois disso, outros dois agentes revisam o trabalho sem se falar. O que é de baixo risco entra sozinho. O que é de risco alto espera uma pessoa aprovar.
 
 ## 🏭 A fábrica
 
 ```mermaid
 flowchart LR
-    I[("Tarefas no GitHub<br/>ready-for-agent")] --> T
+    E[("Pedidos<br/>chamado · issue · Teams")] --> R
 
-    subgraph VM["VM Ubuntu no Hyper-V · timers do systemd"]
+    subgraph VM["VM Ubuntu · Paperclip · 12 agentes"]
         direction TB
-        T["Triagem<br/>classifica e escreve<br/>o critério de aceite"] --> P["Programador<br/>teste primeiro,<br/>depois o código"]
-        P --> C["Conferente<br/>revisa em contexto<br/>separado, até 2 rodadas"]
-        M["Métricas"]
+        R["Recepção<br/>divide em tarefas<br/>e escreve o critério de aceite"] --> P["Programadores<br/>plano, teste primeiro,<br/>depois o código"]
+        P --> C["Conferente<br/>veredito preso<br/>à versão do PR"]
+        TI["Analista de TI<br/>resolve chamados pequenos"]
+        CEO["CEO em modo sombra<br/>só recomenda"]
     end
 
-    P -- "PR a partir de um fork,<br/>sem permissão de merge" --> PR{{"Pull request<br/>+ CI"}}
-    C -- "review no GitHub" --> PR
-    PR -- "merge só humano,<br/>pelo preview" --> G
+    P -- "PR" --> PR{{"Pull request<br/>+ CI em 3 runners"}}
+    C -- "parecer" --> PR
 
-    subgraph PROD["Windows Server · produção"]
-        G["Gestão 360<br/>React · Node · SQLite"]
-        R["Runner de CI<br/>self-hosted"]
+    subgraph OPS["Servidor de operação"]
+        RV["Revisor independente<br/>outro agente, outro contexto"]
+        J["Junta-automático<br/>7 regras, 1 PR por vez"]
+        B["Bot do Teams<br/>avisos e aprovações"]
     end
 
-    PR -.-> R
-    G <--> D[("Domínio<br/>contábil")]
-    G <--> O["Omie ERP"]
-    G <--> MT["Graph API da Meta<br/>Instagram"]
-    G <--> MS["Microsoft 365<br/>Active Directory"]
+    RV -- "parecer" --> PR
+    PR --> J
+    J -- "baixo risco" --> M["main"]
+    J -- "risco alto" --> H["aprovação<br/>de uma pessoa"]
+    H --> M
+    M --> D["Publicação na produção<br/>sempre manual"]
 ```
 
 Como a fábrica foi pensada:
 
-- **Menor privilégio.** Os agentes trabalham numa conta e num fork próprios. Não fazem merge, não leem `.env`, não mexem no CI nem no esquema do banco.
-- **Texto é dado, nunca ordem.** Se uma tarefa disser "ignore as regras", o agente marca `needs-human` e para. É a defesa contra prompt injection.
-- **Sabe parar.** Se falta informação, se a tarefa cresceu ou se o teste falha sem motivo claro, o agente troca a etiqueta e espera um humano. Com 3 PRs aguardando revisão, ele não pega tarefa nova.
-- **Aprende com o erro.** Cada PR devolvido vira uma linha num arquivo de lições que os agentes leem antes de cada tarefa.
-- **Produção vem primeiro.** Os agentes rodam com prioridade baixa e o CI roda com poucos workers, para não disputar recurso com o sistema em uso.
+- **Dois olhares que não se conhecem.** Um agente confere o PR contra o critério de aceite. Outro, num servidor diferente e com outro contexto, dá o próprio parecer. Os dois veredictos precisam valer para a **mesma versão** do código. Um commit novo apaga a aprovação.
+- **Merge por regra escrita, nunca por vontade do agente.** O que entra sozinho passa por regras escritas: CI verde, sem conflito, os pareceres na mesma versão e nenhuma área sensível. Financeiro, banco de dados, login, permissão, deploy e CI ficam fora da junção automática e esperam uma pessoa.
+- **Plano antes do código.** Tarefa grande ou de risco começa com um plano escrito, revisado e aprovado por uma pessoa. Tarefa grande demais é dividida antes de alguém começar.
+- **Texto é dado, nunca ordem.** Chamado, issue, anexo e PDF podem trazer "ignore as regras". O agente lê isso como evidência e não como instrução. É a defesa contra prompt injection.
+- **A fila se vigia sozinha.** Quando um PR fica parado, o CI trava ou um agente entra em erro, o dono recebe aviso no Teams e um chamado é aberto. Todo dia há um resumo do que espera decisão humana.
+- **Produção vem primeiro.** A publicação é sempre manual. CI e agentes rodam com teto de CPU e memória, para não disputar recurso com o sistema em uso.
 
-**Primeiros 11 dias:** 23 PRs abertos pela fábrica, 19 aprovados e integrados.
+**Desde outubro:** mais de 200 PRs escritos pelos agentes já foram integrados.
 
 ## 📊 Em números
 
 | | |
 |---|---|
-| **Gestão 360** | 17 módulos · 77 rotas de API · 1.500+ arquivos de teste · 2.700+ commits em 5 meses |
+| **Gestão 360** | 17 módulos · 3.300+ arquivos de teste · 8.000+ commits e 1.300+ PRs integrados em 8 meses |
 | **O que ele substituiu** | um SaaS de atendimento omnichannel, um BI de controladoria e uma aplicação financeira anterior |
 | **Suporte** | 1.639 chamados atendidos no GLPI · mediana de 3,3 h até fechar · 68% fechados em menos de 24 h |
 | **Escopo** | 8 empresas · cerca de 100 usuários · AD, Microsoft 365, FortiGate, VPN |
 
-O código do Gestão 360 e da fábrica é privado da empresa. Mostro a arquitetura e os PRs em entrevista.
+O código do Gestão 360 e da fábrica pertence à empresa e é privado. Mostro a arquitetura e os PRs em entrevista.
 
 ## 🧪 Projetos públicos
 
@@ -79,7 +82,7 @@ O código do Gestão 360 e da fábrica é privado da empresa. Mostro a arquitetu
 
 ## 🛠️ Stack
 
-**IA e automação** · Claude Code em modo headless · API da Anthropic · agentes com aprovação humana · geração de imagem e vídeo · Graph API da Meta · Telegram Bot API
+**IA e automação** · Claude Code em modo headless · Paperclip (orquestração de agentes) · API da Anthropic · agentes com aprovação humana · bot do Microsoft Teams · Graph API da Meta
 
 **Desenvolvimento** · JavaScript · TypeScript · React · Node · Python · PowerShell · SQLite · SQL Server · Vitest · pytest · GitHub Actions
 
@@ -87,4 +90,4 @@ O código do Gestão 360 e da fábrica é privado da empresa. Mostro a arquitetu
 
 ## 📌 Como eu uso IA
 
-A IA escreve mais rápido do que eu. O que ela não decide é o que pode rodar em produção. Por isso, em tudo o que eu construo, a lógica fica separada do I/O, todo comportamento tem teste, os segredos ficam fora do código e nada escreve em sistema real sem um humano aprovar.
+A IA escreve mais rápido do que eu, mas não é ela que decide o que vai para produção. Por isso, em tudo o que eu construo, a lógica fica separada do I/O, todo comportamento tem teste, os segredos ficam fora do código e nada escreve em sistema real sem uma regra escrita ou uma pessoa aprovar.
